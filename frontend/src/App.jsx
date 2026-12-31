@@ -1,66 +1,53 @@
-import Pagination from "./components/Pagination";
 import SearchBar from "./components/SearchBar";
 import EmployeeList from "./components/EmployeeList";
-import { EmptyState, ErrorState, LoadingState } from "./components/StatusStates";
 import { useEmployeeSearch } from "./hooks/useEmployeeSearch";
 
 export default function App() {
-  const {
-    query,
-    page,
-    totalPages,
-    status,
-    employees,
-    total,
-    error,
-    setQuery,
-    setPage,
-    retry,
-  } = useEmployeeSearch();
+  const { query, setQuery, status, employees, error, retry } = useEmployeeSearch();
 
-  const isLoading = status === "loading";
-  const showLoader = isLoading && employees.length === 0;
+  const showLoader = status === "loading" && employees.length === 0;
+  const showUpdating = status === "loading" && employees.length > 0;
   const showError = status === "error";
   const showEmpty = status === "empty";
-  const showResults = (status === "success" || isLoading) && employees.length > 0;
+  const showList = employees.length > 0 && !showError;
 
   return (
     <div className="app">
-      <header className="app__header">
-        <div className="app__header-inner">
-          <h1>Employee Directory</h1>
-          <p>Search employees by name or department</p>
-        </div>
+      <header className="header">
+        <h1>Employee Directory</h1>
+        <p>Search employees by name or department</p>
       </header>
 
-      <main className="app__main">
+      <main className="main">
         <SearchBar value={query} onChange={setQuery} />
 
-        {isLoading && employees.length > 0 && (
-          <p className="searching-hint" role="status">
-            Updating results...
-          </p>
+        {showUpdating && <p className="hint">Updating results...</p>}
+
+        {showLoader && (
+          <div className="state" role="status">
+            <span className="spinner" aria-hidden="true"></span>
+            <p>Loading employees...</p>
+          </div>
         )}
 
-        {showLoader && <LoadingState />}
-        {showError && <ErrorState message={error} onRetry={retry} />}
-        {showEmpty && <EmptyState query={query.trim()} />}
-        {showResults && <EmployeeList employees={employees} />}
-
-        {!showError && (
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            total={total}
-            onChange={setPage}
-            disabled={isLoading}
-          />
+        {showError && (
+          <div className="state state--error" role="alert">
+            <p>{error}</p>
+            <button className="button" onClick={retry}>
+              Try again
+            </button>
+          </div>
         )}
+
+        {showEmpty && (
+          <div className="state" role="status">
+            <p>No employees found for &ldquo;{query.trim()}&rdquo;</p>
+            <small>Try a different name or department.</small>
+          </div>
+        )}
+
+        {showList && <EmployeeList employees={employees} />}
       </main>
-
-      <footer className="app__footer">
-        Internal tool &middot; Employee Directory
-      </footer>
     </div>
   );
 }

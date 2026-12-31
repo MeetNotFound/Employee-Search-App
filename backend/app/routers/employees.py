@@ -1,22 +1,31 @@
-from fastapi import APIRouter, Depends, Query
+from datetime import date
 
-from app.schemas.employee import EmployeeListResponse
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict
+
 from app.services.employee_service import EmployeeService, get_employee_service
 
 router = APIRouter(prefix="/employees", tags=["employees"])
 
 
-@router.get("", response_model=EmployeeListResponse)
+class EmployeeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    email: str
+    department: str
+    designation: str
+    date_of_joining: date
+
+
+@router.get("", response_model=list[EmployeeOut])
 def list_employees(
     search: str | None = Query(
         default=None,
-        description="Substring to match against employee name or department.",
+        max_length=100,
+        description="Search by name or department",
     ),
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
     service: EmployeeService = Depends(get_employee_service),
-) -> EmployeeListResponse:
-    items, total = service.search_employees(search, limit, offset)
-    return EmployeeListResponse(
-        items=items, total=total, limit=limit, offset=offset
-    )
+) -> list[EmployeeOut]:
+    return service.search(search)

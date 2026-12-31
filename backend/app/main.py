@@ -1,49 +1,44 @@
+import os
+
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.core.config import get_settings
-from app.core.errors import BusinessError
-from app.routers import employees_router
+from app.routers.employees import router
+from app.services.employee_service import DatabaseError, EmptySearchError
 
-settings = get_settings()
+load_dotenv()
 
-app = FastAPI(
-    title=settings.app_name,
-    description="Internal employee directory search API.",
-    version="1.0.0",
-)
+app = FastAPI(title="Employee Directory API", version="1.0.0")
+
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
+    allow_origins=cors_origins,
     allow_methods=["GET"],
     allow_headers=["*"],
 )
 
-app.include_router(employees_router)
+app.include_router(router)
 
 
-@app.exception_handler(BusinessError)
-async def business_error_handler(request: Request, exc: BusinessError) -> JSONResponse:
+@app.exception_handler(EmptySearchError)
+async def empty_search_handler(request: Request, exc: EmptySearchError) -> JSONResponse:
     return JSONResponse(
-        status_code=exc.status_code,
-        content={"detail": exc.detail, "code": exc.code},
+        status_code=400,
+        content={"detail": "Search query cannot be empty."},
     )
 
 
-@app.exception_handler(Exception)
-async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+@app.exception_handler(DatabaseError)
+async def database_error_handler(request: Request, exc: DatabaseError) -> JSONResponse:
     return JSONResponse(
-        status_code=500,
-        content={
-            "detail": "An unexpected error occurred while processing the request.",
-            "code": "internal_error",
-        },
+        status_code=503,
+        content={"detail": "Could not reach the employee database. Please try again later."},
     )
-
-
-@app.get("/health", tags=["system"])
-def health() -> dict[str, str]:
-    return {"status": "ok"}
